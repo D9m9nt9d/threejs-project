@@ -30,7 +30,7 @@ sun.position.set(4, 10, 6);
 scene.add(sun);
 
 // Ground
-const ground = new THREE.Mesh(new THREE.PlaneGeometry(40, 40), new THREE.MeshStandardMaterial({ color: "#2a3440" }));
+const ground = new THREE.Mesh(new THREE.CircleGeometry(20, 64), new THREE.MeshStandardMaterial({ color: "#2a3440" }));
 ground.rotation.x = -Math.PI / 2;
 scene.add(ground);
 

@@ -5,6 +5,17 @@ import { Controls } from "./controls.js";
 
 /** A player's runner. Move with WASD or the arrow keys, or click the ground. */
 export class Runner extends Simulated {
+    /** Pulls a point outside the ground circle back to its edge. */
+    static keepInside(at: Vec3): Vec3 {
+        // The ground's radius (20, see main.ts) minus the runner's own (0.4)
+        const limit = 19.6;
+        const flat = new Vec3(at.x, 0, at.z);
+        const distance = flat.length();
+        if (distance <= limit) return at;
+        const edge = flat.scale(limit / distance);
+        return new Vec3(edge.x, at.y, edge.z);
+    }
+
     /** Speed in units per second. */
     speed = 5;
     /** Where the last click sent it, while `going` is true. */
@@ -22,7 +33,7 @@ export class Runner extends Simulated {
         const step = new Vec3(controls.move.x, 0, -controls.move.y);
         if (step.x !== 0 || step.z !== 0) {
             this.going = false;
-            this.position = this.position.add(step.normalized().scale(this.speed * Match.deltaTime));
+            this.position = Runner.keepInside(this.position.add(step.normalized().scale(this.speed * Match.deltaTime)));
             return;
         }
         if (!this.going) return;
@@ -38,7 +49,7 @@ export class Runner extends Simulated {
 
     /** Sent by the page when its player clicks the ground (main.ts). */
     @command @withOwnership goTo(at: Vec3) {
-        this.target = new Vec3(at.x, 0.5, at.z);
+        this.target = Runner.keepInside(new Vec3(at.x, 0.5, at.z));
         this.going = true;
     }
 

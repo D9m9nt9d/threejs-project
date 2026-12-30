@@ -1,7 +1,6 @@
 # PurrNet Cheetah web game
 
-A multiplayer game. Its match runs the same on every machine, with prediction and rollback, so you never send messages
-or sync state yourself.
+A multiplayer game. Its match runs the same on every machine, with prediction and rollback, so you never send messages or sync state yourself.
 
 ## Docs
 
@@ -15,12 +14,11 @@ The API changes between versions, so write from the docs:
 
 - `src/runner.ts`: the match, in classes that extend `Simulated`.
 - `src/controls.ts`: what each player's keys do.
-- `src/main.ts` (`src/App.tsx` with React): the page that draws the match.
+- `src/main.ts`: the page that draws the match.
 - `src/invite.ts`: the Invite button. Keep it.
 - `src/game/`: written by the build. Never edit it.
 
-What decides the game (movement, health, score, a door) belongs in the match, even if only one player sees it. The page
-only draws it, plays sounds and takes input.
+What decides the game (movement, health, score, a door) belongs in the match, even if only one player sees it. The page only draws it, plays sounds and takes input.
 
 ## Check your work
 
