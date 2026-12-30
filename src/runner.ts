@@ -1,9 +1,12 @@
 // The game. Every machine in the match runs this code the same way, tick by tick. Classes that extend Simulated are
 // entities. Their fields and decorated methods belong to the match. The page draws them.
-import { command, Events, local, Match, on, simulate, Simulated, Vec3, view, withOwnership, type i32 } from "@purrnet/cheetah";
+import { Events, local, Match, on, Quat, simulate, Simulated, Vec3, view, View, type f32, type i32 } from "@purrnet/cheetah";
 import { Controls } from "./controls.js";
+import { tracer } from "./effects.js";
+import { Enemy } from "./enemy.js";
+import { Weapons } from "./weapons.js";
 
-/** A player's runner. Move with WASD or the arrow keys, or click the ground. */
+/** A player's runner. Move with WASD or the arrow keys, aim with the mouse, shoot with the left button. */
 export class Runner extends Simulated {
     /** Pulls a point outside the ground circle back to its edge. */
     static keepInside(at: Vec3): Vec3 {
@@ -18,9 +21,16 @@ export class Runner extends Simulated {
 
     /** Speed in units per second. */
     speed = 5;
-    /** Where the last click sent it, while `going` is true. */
-    target = Vec3.zero;
-    going = false;
+    hp: i32 = 100;
+    moving = false;
+    /** Where it's heading, per second. Interceptors use it to cut you off. */
+    velocity = Vec3.zero;
+    /** Index into Weapons.list (weapons.ts). */
+    equippedGun: i32 = 0;
+    /** Seconds until the gun can fire again. */
+    reload: f32 = 0;
+    /** Seconds until a downed runner gets up .*/
+    down: f32 = 0;
 
     /** How many players have joined. Picks the next starting place. */
     static joined: i32 = 0;
@@ -30,27 +40,57 @@ export class Runner extends Simulated {
 
     /** Runs every tick on every machine. */
     @simulate run(controls: Controls) {
+        this.reload -= Match.deltaTime;
+        this.moving = false;
+        this.velocity = Vec3.zero;
+
+        if (this.hp <= 0) {
+            this.down -= Match.deltaTime;
+            if (this.down <= 0) {
+                this.hp = 100;
+                this.position = new Vec3(0, 0.5, 0);
+                this.snap();
+            }
+            return;
+        }
+
         const step = new Vec3(controls.move.x, 0, -controls.move.y);
         if (step.x !== 0 || step.z !== 0) {
-            this.going = false;
+            this.moving = true;
+            this.velocity = step.normalized().scale(this.speed);
             this.position = Runner.keepInside(this.position.add(step.normalized().scale(this.speed * Match.deltaTime)));
-            return;
         }
-        if (!this.going) return;
-        const to = this.target.sub(this.position);
-        const left = to.length();
-        if (left <= this.speed * Match.deltaTime) {
-            this.position = this.target;
-            this.going = false;
-            return;
+
+        const look = new Vec3(controls.aim.x - this.position.x, 0, controls.aim.y - this.position.z);
+        if (look.length() < 0.1) return;
+        const way = look.normalized();
+        this.rotation = Quat.lookRotation(way);
+
+        if (!controls.fire || this.reload > 0) return;
+        this.reload = Weapons.list[this.equippedGun].fireDelay;
+
+        // The nearest enemy whose body the line of fire crosses
+        let hit: Enemy | null = null;
+        let reach = 25;
+        for (const enemy of Enemy.findAll()) {
+            const to = enemy.position.sub(this.position);
+            const along = to.dot(way);
+            if (along > 0 && along < reach && to.sub(way.scale(along)).length() < 0.5) {
+                hit = enemy;
+                reach = along;
+            }
         }
-        this.position = this.position.add(to.scale(this.speed * Match.deltaTime / left));
+        if (hit !== null) hit.hurt(Weapons.list[this.equippedGun].damage);
+
+        const from = this.position;
+        const end = this.position.add(way.scale(reach));
+        View(() => tracer(from, end));
     }
 
-    /** Sent by the page when its player clicks the ground (main.ts). */
-    @command @withOwnership goTo(at: Vec3) {
-        this.target = Runner.keepInside(new Vec3(at.x, 0.5, at.z));
-        this.going = true;
+    hurt(damage: i32): void {
+        if (this.hp <= 0) return;
+        this.hp -= damage;
+        if (this.hp <= 0) this.down = 3;
     }
 
     /** Spawns a runner for each player who joins, unless they came back and still have theirs. */
@@ -60,12 +100,13 @@ export class Runner extends Simulated {
         }
         Runner.joined += 1;
         const at = new Vec3((Runner.joined % 4) * 2 - 3, 0.5, Math.trunc(Runner.joined / 4) * 2);
-        Runner.spawn({ target: at, position: at, owner: e.player });
+        Runner.spawn({ position: at, owner: e.player });
     }
 
-    /** Runs every frame on this machine, once the match has placed the model. Bobs it while the runner moves. */
-    @view bob(model: { position: { y: number } }) {
-        this.stride = this.going ? this.stride + 0.3 : 0;
+    /** Runs every frame on this machine. Hides a downed runner and bobs a moving one. */
+    @view bob(model: { position: { y: number }; visible: boolean }) {
+        model.visible = this.hp > 0;
+        this.stride = this.moving ? this.stride + 0.3 : 0;
         model.position.y += Math.abs(Math.sin(this.stride)) * 0.15;
     }
 
