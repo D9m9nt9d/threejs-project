@@ -25,3 +25,34 @@ canvas {
   left: 12px;
   pointer-events: none;
 }
+
+#shop {
+  position: fixed;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 260px;
+  padding: 16px;
+  border-radius: 8px;
+  background: #1b222c;
+}
+
+#shop[hidden] {
+  display: none;
+}
+
+#shop button {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 8px 12px;
+  cursor: pointer;
+}
+
+#shop button:disabled {
+  cursor: default;
+  opacity: 0.5;
+}

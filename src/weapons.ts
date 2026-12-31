@@ -11,5 +11,6 @@ export type Gun = {
 export class Weapons extends Simulated {
     static list: Gun[] = [
         { name: "Pistol", fireDelay: 0.5, damage: 20 },
+        { name: "Rifle", fireDelay: 0.25, damage: 20 },
     ];
 }

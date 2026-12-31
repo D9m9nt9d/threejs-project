@@ -8,6 +8,7 @@ import { Enemy } from "./enemy.js";
 import { addInvite } from "./invite.js";
 import { Runner } from "./runner.js";
 import { Waves } from "./waves.js";
+import { updateShop } from "./shop.js";
 
 // Canvas
 const canvas = document.querySelector<HTMLCanvasElement>("#game")!;
@@ -87,29 +88,37 @@ function resize(): void {
   }
 }
 
-const follow = new THREE.Vector3();
-
-renderer.setAnimationLoop(() => {
-  resize();
-  sim.frame();
-
-  // The camera follows your runner
-  const me = sim.entities(Runner).find((runner) => runner.isOwner);
-  const model = me && sim.modelOf(me);
-  if (model) follow.lerp(model.position, 0.1);
-
-  camera.position.set(follow.x, follow.y + 16, follow.z + 7);
-  camera.lookAt(follow);
-
+function updateHud(me: Runner | undefined, runners: Runner[]): void {
   const { room } = sim.status;
-  const players = `${sim.entities(Runner).length} playing`;
+  const players = `${runners.length} playing`;
   const roomLabel = room ? ` · room ${room}` : "";
   const health = me ? (me.hp > 0 ? ` · HP ${me.hp}` : " · down!") : "";
   const left = Waves.toSpawn + sim.entities(Enemy).length;
   const wave = Waves.breakLeft > 0
     ? ` · wave ${Waves.wave + 1} in ${Math.ceil(Waves.breakLeft)}`
     : ` · wave ${Waves.wave} · ${left} left`;
-  hud.textContent = `${players}${roomLabel}${health}${wave} · kills ${Enemy.killed} · WASD to move, click to shoot`;
+  const money = me ? ` · $${me.money}` : "";
+  hud.textContent = `${players}${roomLabel}${health}${money}${wave} · kills ${Enemy.killed} · WASD to move, click to shoot`;
+}
+
+const follow = new THREE.Vector3();
+
+renderer.setAnimationLoop(() => {
+  resize();
+  sim.frame();
+
+  const runners = sim.entities(Runner)
+  const me = runners.find((runner) => runner.isOwner);
+
+  // The camera follows your runner
+  const model = me && sim.modelOf(me);
+  if (model) follow.lerp(model.position, 0.1);
+
+  camera.position.set(follow.x, follow.y + 16, follow.z + 7);
+  camera.lookAt(follow);
+
+  updateHud(me, runners)
+  updateShop(me, runners);
 
   renderer.render(scene, camera);
 });

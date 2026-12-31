@@ -1,10 +1,24 @@
 // The game. Every machine in the match runs this code the same way, tick by tick. Classes that extend Simulated are
 // entities. Their fields and decorated methods belong to the match. The page draws them.
-import { Events, local, Match, on, Quat, simulate, Simulated, Vec3, view, View, type f32, type i32 } from "@purrnet/cheetah";
+import { command, Events, local, Match, MatchEvent, noPlayer, on, Quat, simulate, Simulated, Vec3, view, View, withOwnership, type f32, type i32 } from "@purrnet/cheetah";
 import { Controls } from "./controls.js";
 import { tracer } from "./effects.js";
-import { Enemy } from "./enemy.js";
+import { Enemy, EnemyHit } from "./enemy.js";
+import { Waves } from "./waves.js";
 import { Weapons } from "./weapons.js";
+
+/** An enemy hit a runner. */
+export class RunnerHit extends MatchEvent {
+    damage: i32 = 0;
+}
+
+/** An enemy died, and this is the runner's share. */
+export class RunnerPaid extends MatchEvent {
+    amount: i32 = 0;
+}
+
+/** Game over: money and upgrades are lost. */
+export class RunnerReset extends MatchEvent { }
 
 /** A player's runner. Move with WASD or the arrow keys, aim with the mouse, shoot with the left button. */
 export class Runner extends Simulated {
@@ -19,12 +33,24 @@ export class Runner extends Simulated {
         return new Vec3(edge.x, at.y, edge.z);
     }
 
+    /** What a shop item costs: 0 heal, 1 damage, 2 fire rate, 3 rifle. Upgrades cost more each level. */
+    static price(item: i32, damageLevel: i32, rateLevel: i32): i32 {
+        if (item === 0) return 30;
+        if (item === 1) return 50 + damageLevel * 25;
+        if (item === 2) return 50 + rateLevel * 25;
+        return 150;
+    }
+
     /** Speed in units per second. */
     speed = 5;
     hp: i32 = 100;
-    moving = false;
     /** Where it's heading, per second. Interceptors use it to cut you off. */
     velocity = Vec3.zero;
+    money: i32 = 0;
+    damageLevel: i32 = 0;
+    rateLevel: i32 = 0;
+    /** The wave after which this player pressed Ready. */
+    readyFor: i32 = 0;
     /** Index into Weapons.list (weapons.ts). */
     equippedGun: i32 = 0;
     /** Seconds until the gun can fire again. */
@@ -38,10 +64,13 @@ export class Runner extends Simulated {
     /** Only on this machine: how far into a stride the model is. */
     @local stride = 0;
 
+    @local readonly TAU = 5;
+
     /** Runs every tick on every machine. */
-    @simulate run(controls: Controls) {
-        this.reload -= Match.deltaTime;
-        this.moving = false;
+    @simulate 
+    run(controls: Controls) {
+        // Only counts down while reloading, so an idle gun's state doesn't change every tick
+        if (this.reload > 0) this.reload -= Match.deltaTime;
         this.velocity = Vec3.zero;
 
         if (this.hp <= 0) {
@@ -56,7 +85,6 @@ export class Runner extends Simulated {
 
         const step = new Vec3(controls.move.x, 0, -controls.move.y);
         if (step.x !== 0 || step.z !== 0) {
-            this.moving = true;
             this.velocity = step.normalized().scale(this.speed);
             this.position = Runner.keepInside(this.position.add(step.normalized().scale(this.speed * Match.deltaTime)));
         }
@@ -66,8 +94,10 @@ export class Runner extends Simulated {
         const way = look.normalized();
         this.rotation = Quat.lookRotation(way);
 
-        if (!controls.fire || this.reload > 0) return;
-        this.reload = Weapons.list[this.equippedGun].fireDelay;
+        // No shooting while the shop is open
+        if (!controls.fire || this.reload > 0 || Waves.shop) return;
+        // Each fire rate level takes 10% off the delay
+        this.reload = Weapons.list[this.equippedGun].fireDelay * (1 - 0.1 * this.rateLevel);
 
         // The nearest enemy whose body the line of fire crosses
         let hit: Enemy | null = null;
@@ -80,21 +110,68 @@ export class Runner extends Simulated {
                 reach = along;
             }
         }
-        if (hit !== null) hit.hurt(Weapons.list[this.equippedGun].damage);
+        if (hit !== null) {
+            // Each damage level adds 25%
+            const damage: i32 = Math.trunc(Weapons.list[this.equippedGun].damage * (4 + this.damageLevel) / 4);
+            hit.send(EnemyHit, { damage: damage, by: this.owner });
+        }
 
         const from = this.position;
         const end = this.position.add(way.scale(reach));
         View(() => tracer(from, end));
     }
 
-    hurt(damage: i32): void {
+    /** Buys a shop item (see price). The match checks everything, whatever the page shows. */
+    @command @withOwnership 
+    buy(item: i32) {
+        if (!Waves.shop || item < 0 || item > 3) return;
+        const cost = Runner.price(item, this.damageLevel, this.rateLevel);
+        if (this.money < cost) return;
+
+        if (item === 0) {
+            if (this.hp <= 0 || this.hp >= 100) return;
+            this.hp = 100;
+        } else if (item === 1) {
+            this.damageLevel += 1;
+        } else if (item === 2) {
+            if (this.rateLevel >= 5) return;
+            this.rateLevel += 1;
+        } else {
+            if (this.equippedGun === 1) return;
+            this.equippedGun = 1;
+        }
+        this.money -= cost;
+    }
+
+    @command @withOwnership 
+    readyUp() {
+        if (Waves.shop) this.readyFor = Waves.wave;
+    }
+
+    @on(RunnerHit) 
+    hurt(hit: RunnerHit) {
         if (this.hp <= 0) return;
-        this.hp -= damage;
+        this.hp -= hit.damage;
         if (this.hp <= 0) this.down = 3;
     }
 
+    @on(RunnerPaid) 
+    paid(share: RunnerPaid) {
+        this.money += share.amount;
+    }
+
+    @on(RunnerReset) 
+    reset() {
+        this.money = 0;
+        this.damageLevel = 0;
+        this.rateLevel = 0;
+        this.equippedGun = 0;
+        this.readyFor = 0;
+    }
+
     /** Spawns a runner for each player who joins, unless they came back and still have theirs. */
-    @on(Events.PlayerJoined) static join(e: Events.PlayerJoined) {
+    @on(Events.PlayerJoined)
+    static join(e: Events.PlayerJoined) {
         for (const theirs of Runner.findAll()) {
             if (theirs.owner === e.player) return;
         }
@@ -104,14 +181,17 @@ export class Runner extends Simulated {
     }
 
     /** Runs every frame on this machine. Hides a downed runner and bobs a moving one. */
-    @view bob(model: { position: { y: number }; visible: boolean }) {
+    @view
+    bob(model: { position: { y: number }; visible: boolean }) {
         model.visible = this.hp > 0;
-        this.stride = this.moving ? this.stride + 0.3 : 0;
+        const moving = this.velocity.x !== 0 || this.velocity.z !== 0;
+        this.stride = moving ? this.stride + 0.3 : 0;
         model.position.y += Math.abs(Math.sin(this.stride)) * 0.15;
     }
 
     /** Removes a player's runner when they leave. */
-    @on(Events.PlayerLeft) static leave(e: Events.PlayerLeft) {
+    @on(Events.PlayerLeft)
+    static leave(e: Events.PlayerLeft) {
         for (const runner of Runner.findAll()) {
             if (runner.owner === e.player) runner.destroy();
         }
