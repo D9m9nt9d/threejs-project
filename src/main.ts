@@ -9,6 +9,7 @@ import { addInvite } from "./invite.js";
 import { Runner } from "./runner.js";
 import { Waves } from "./waves.js";
 import { updateShop } from "./shop.js";
+import { Weapons } from "./weapons.js";
 
 // Canvas
 const canvas = document.querySelector<HTMLCanvasElement>("#game")!;
@@ -98,7 +99,8 @@ function updateHud(me: Runner | undefined, runners: Runner[]): void {
     ? ` · wave ${Waves.wave + 1} in ${Math.ceil(Waves.breakLeft)}`
     : ` · wave ${Waves.wave} · ${left} left`;
   const money = me ? ` · $${me.money}` : "";
-  hud.textContent = `${players}${roomLabel}${health}${money}${wave} · kills ${Enemy.killed} · WASD to move, click to shoot`;
+  const gunName = me ? ` · ${Weapons.list[me.equippedGun].name}` : "";
+  hud.textContent = `${players}${roomLabel}${health}${money}${gunName}${wave} · kills ${Enemy.killed} · WASD to move, click to shoot, 1-4 for guns`;
 }
 
 const follow = new THREE.Vector3();

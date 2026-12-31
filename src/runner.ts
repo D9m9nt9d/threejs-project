@@ -33,12 +33,11 @@ export class Runner extends Simulated {
         return new Vec3(edge.x, at.y, edge.z);
     }
 
-    /** What a shop item costs: 0 heal, 1 damage, 2 fire rate, 3 rifle. Upgrades cost more each level. */
+    /** What an upgrade costs: 0 heal, 1 damage, 2 fire rate. Levels cost more each time. */
     static price(item: i32, damageLevel: i32, rateLevel: i32): i32 {
         if (item === 0) return 30;
         if (item === 1) return 50 + damageLevel * 25;
-        if (item === 2) return 50 + rateLevel * 25;
-        return 150;
+        return 50 + rateLevel * 25;
     }
 
     /** Speed in units per second. */
@@ -53,6 +52,8 @@ export class Runner extends Simulated {
     readyFor: i32 = 0;
     /** Index into Weapons.list (weapons.ts). */
     equippedGun: i32 = 0;
+    /** The guns this player has, as indexes into Weapons.list. */
+    ownedGuns: i32[] = [0];
     /** Seconds until the gun can fire again. */
     reload: f32 = 0;
     /** Seconds until a downed runner gets up .*/
@@ -63,8 +64,6 @@ export class Runner extends Simulated {
 
     /** Only on this machine: how far into a stride the model is. */
     @local stride = 0;
-
-    @local readonly TAU = 5;
 
     /** Runs every tick on every machine. */
     @simulate 
@@ -121,10 +120,10 @@ export class Runner extends Simulated {
         View(() => tracer(from, end));
     }
 
-    /** Buys a shop item (see price). The match checks everything, whatever the page shows. */
+    /** Buys an upgrade (see price). The match checks everything, whatever the page shows. */
     @command @withOwnership 
     buy(item: i32) {
-        if (!Waves.shop || item < 0 || item > 3) return;
+        if (!Waves.shop || item < 0 || item > 2) return;
         const cost = Runner.price(item, this.damageLevel, this.rateLevel);
         if (this.money < cost) return;
 
@@ -133,14 +132,24 @@ export class Runner extends Simulated {
             this.hp = 100;
         } else if (item === 1) {
             this.damageLevel += 1;
-        } else if (item === 2) {
+        } else {
             if (this.rateLevel >= 5) return;
             this.rateLevel += 1;
-        } else {
-            if (this.equippedGun === 1) return;
-            this.equippedGun = 1;
         }
         this.money -= cost;
+    }
+
+    /** Switches to a gun. An owned one any time, a new one is bought first, in the shop only. */
+    @command @withOwnership 
+    pickGun(gun: i32) {
+        if (gun < 0 || gun >= Weapons.list.length) return;
+        if (!this.ownedGuns.includes(gun)) {
+            const cost = Weapons.list[gun].price;
+            if (!Waves.shop || this.money < cost) return;
+            this.money -= cost;
+            this.ownedGuns.push(gun);
+        }
+        this.equippedGun = gun;
     }
 
     @command @withOwnership 
@@ -166,6 +175,7 @@ export class Runner extends Simulated {
         this.damageLevel = 0;
         this.rateLevel = 0;
         this.equippedGun = 0;
+        this.ownedGuns = [0];
         this.readyFor = 0;
     }
 

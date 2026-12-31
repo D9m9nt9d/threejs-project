@@ -12,10 +12,17 @@
     <div id="hud"></div>
     <div id="shop" hidden>
       <h2 id="shop-title">Shop</h2>
-      <button data-item="0">Heal to full <span></span></button>
-      <button data-item="1">Damage +25% <span></span></button>
-      <button data-item="2">Fire rate +10% <span></span></button>
-      <button data-item="3">Rifle <span></span></button>
+      <div class="shop-columns">
+        <section>
+          <h3>Upgrades</h3>
+          <button data-item="0">Heal to full <span></span></button>
+          <button data-item="1">Damage +25% <span></span></button>
+          <button data-item="2">Fire rate +10% <span></span></button>
+        </section>
+        <section id="shop-guns">
+          <h3>Guns</h3>
+        </section>
+      </div>
       <button id="ready">Ready</button>
     </div>
     <script type="module" src="src/main.ts"></script>
