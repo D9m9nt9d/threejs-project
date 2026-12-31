@@ -13,6 +13,7 @@
   "dependencies": {
     "@purrnet/cheetah": "^0.57.0",
     "@purrnet/three": "^0.57.0",
+    "nipplejs": "^1.0.4",
     "three": "^0.188.0"
   },
   "devDependencies": {

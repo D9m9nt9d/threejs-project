@@ -2,14 +2,18 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
     <title>my-game</title>
     <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Ccircle cx='8' cy='8' r='7' fill='%2338bdf8'/%3E%3C/svg%3E" />
     <link rel="stylesheet" href="./style.css">
   </head>
   <body>
     <canvas id="game" tabindex="0"></canvas>
+    <button id="fullscreen" type="button" title="Fullscreen" aria-label="Fullscreen" hidden>&#x26F6;</button>
     <div id="hud"></div>
+    <div id="stick-move" class="stick"></div>
+    <div id="stick-aim" class="stick"></div>
+    <button id="swap">Switch gun</button>
     <div id="shop" hidden>
       <h2 id="shop-title">Shop</h2>
       <div class="shop-columns">

@@ -9,6 +9,8 @@ import { addInvite } from "./invite.js";
 import { Runner } from "./runner.js";
 import { Waves } from "./waves.js";
 import { updateShop } from "./shop.js";
+import { isTouch, updateTouch } from "./touch.js";
+import "./fullscreen.js";
 import { Weapons } from "./weapons.js";
 
 // Canvas
@@ -82,7 +84,7 @@ function resize(): void {
   const width = canvas.clientWidth, height = canvas.clientHeight;
   const ratio = renderer.getPixelRatio();
 
-  if (canvas.width !== Math.floor(width * ratio)) {
+  if (canvas.width !== Math.floor(width * ratio) || canvas.height !== Math.floor(height * ratio)) {
     renderer.setSize(width, height, false);
     camera.aspect = width / height;
     camera.updateProjectionMatrix();
@@ -100,7 +102,8 @@ function updateHud(me: Runner | undefined, runners: Runner[]): void {
     : ` · wave ${Waves.wave} · ${left} left`;
   const money = me ? ` · $${me.money}` : "";
   const gunName = me ? ` · ${Weapons.list[me.equippedGun].name}` : "";
-  hud.textContent = `${players}${roomLabel}${health}${money}${gunName}${wave} · kills ${Enemy.killed} · WASD to move, click to shoot, 1-4 for guns`;
+  const help = isTouch ? "" : " · WASD to move, click to shoot, 1-4 for guns";
+  hud.textContent = `${players}${roomLabel}${health}${money}${gunName}${wave} · kills ${Enemy.killed}${help}`;
 }
 
 const follow = new THREE.Vector3();
@@ -110,6 +113,7 @@ timer.connect(document);
 
 renderer.setAnimationLoop((timestamp) => {
   resize();
+  updateTouch(sim, sim.entities(Runner).find((runner) => runner.isOwner));
   sim.frame();
 
   const runners = sim.entities(Runner)
@@ -119,7 +123,9 @@ renderer.setAnimationLoop((timestamp) => {
   const model = me && sim.modelOf(me);
   if (model) follow.lerp(model.position, 0.1);
 
-  camera.position.set(follow.x, follow.y + 16, follow.z + 7);
+  // Further out on tall screens
+  const zoom = Math.min(1.7, Math.max(1, 1 / camera.aspect));
+  camera.position.set(follow.x, follow.y + 16 * zoom, follow.z + 7 * zoom);
   camera.lookAt(follow);
 
   updateHud(me, runners)

@@ -17,5 +17,6 @@ export class Weapons extends Simulated {
         // Test guns
         { name: "SMG", fireDelay: 0.12, damage: 8, price: 100 },
         { name: "Sniper", fireDelay: 1.2, damage: 80, price: 200 },
+        { name: "MEGA MACHINE GUN", fireDelay: 0.01, damage: 5, price: 500 },
     ];
 }
