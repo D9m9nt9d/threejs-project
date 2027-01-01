@@ -22,7 +22,7 @@ const LOW_SPOKES = 8;
 
 /* High graphics */
 const TRACER_SPEED = 100; // world units per second
-const END_OFFSET = 0.6; // how far before the hit point the tracer stops
+// const END_OFFSET = 0.6; // how far before the hit point the tracer stops
 const TRACER_TAIL = 7; // streak length
 const TRACER_TRAIL_LIFE = 0.25; // dim life
 const SPARKS_PER_HIT = 8;
@@ -37,8 +37,9 @@ export function tracer(from: Vec3, to: Vec3, color?: THREE.ColorRepresentation):
   if (full < 0.01) return;
   nextTracer = (nextTracer + 1) % MAX_TRACERS;
   t.dir.subVectors(t.end, t.start).divideScalar(full);
-  t.distance = LOW_GRAPHICS ? full : Math.max(full - END_OFFSET, full * 0.5);
-  t.end.copy(t.start).addScaledVector(t.dir, t.distance);
+  // t.distance = LOW_GRAPHICS ? full : Math.max(full - END_OFFSET, full * 0.5);
+  t.distance = full;
+  // t.end.copy(t.start).addScaledVector(t.dir, t.distance);
   t.age = 0;
   t.hit = false;
   t.color.set(color ?? (LOW_GRAPHICS ? LOW_COLOR : GLOW));

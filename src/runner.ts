@@ -1,11 +1,13 @@
 // The game. Every machine in the match runs this code the same way, tick by tick. Classes that extend Simulated are
 // entities. Their fields and decorated methods belong to the match. The page draws them.
-import { command, Events, local, Match, MatchEvent, noPlayer, on, Quat, simulate, Simulated, Vec3, view, View, withOwnership, type f32, type i32 } from "@purrnet/cheetah";
+import { command, Events, local, Match, MatchEvent, noPlayer, on, Quat, simulate, Simulated, Vec3, verified, view, View, withOwnership, type f32, type i32 } from "@purrnet/cheetah";
 import { Controls } from "./controls.js";
 import { tracer } from "./effects.js";
+import { playSound } from "./sounds.js";
 import { Enemy, EnemyHit, EnemyTypes } from "./enemy.js";
 import { Waves } from "./waves.js";
 import { Weapons } from "./weapons.js";
+import type { Object3D } from "three";
 
 /** An enemy hit a runner. */
 export class RunnerHit extends MatchEvent {
@@ -66,7 +68,7 @@ export class Runner extends Simulated {
     @local stride = 0;
 
     /** Runs every tick on every machine. */
-    @simulate 
+    @simulate
     run(controls: Controls) {
         // Only counts down while reloading, so an idle gun's state doesn't change every tick
         if (this.reload > 0) this.reload -= Match.deltaTime;
@@ -100,28 +102,36 @@ export class Runner extends Simulated {
 
         // The nearest enemy whose body the line of fire crosses
         let hit: Enemy | null = null;
+        let radius = 0;
         let reach = 25;
         for (const enemy of Enemy.findAll()) {
             const to = enemy.position.sub(this.position);
             const along = to.dot(way);
-            if (along > 0 && along < reach && to.sub(way.scale(along)).length() < EnemyTypes.list[enemy.kind].radius) {
+            const enemyRadius = EnemyTypes.list[enemy.kind].radius;
+            if (along > 0 && along < reach && to.sub(way.scale(along)).length() < enemyRadius) {
                 hit = enemy;
+                radius = enemyRadius;
                 reach = along;
             }
         }
+        let wasHit = false;
         if (hit !== null) {
+            wasHit = true;
             // Each damage level adds 25%
             const damage: i32 = Math.trunc(Weapons.list[this.equippedGun].damage * (4 + this.damageLevel) / 4);
             hit.send(EnemyHit, { damage: damage, by: this.owner });
         }
 
-        const from = this.position;
-        const end = this.position.add(way.scale(reach));
-        View(() => tracer(from, end));
+        View(() => {
+            const from = this.position
+            const end = from.add(way.scale(wasHit ? reach - radius * (hit?.scale ?? 0.6) : 50 ))
+            tracer(from, end);
+            playSound("shoot", from, 0.5);
+        });
     }
 
     /** Buys an upgrade (see price). The match checks everything, whatever the page shows. */
-    @command @withOwnership 
+    @command @withOwnership
     buy(item: i32) {
         if (!Waves.shop || item < 0 || item > 2) return;
         const cost = Runner.price(item, this.damageLevel, this.rateLevel);
@@ -140,7 +150,7 @@ export class Runner extends Simulated {
     }
 
     /** Switches to a gun. An owned one any time, a new one is bought first, in the shop only. */
-    @command @withOwnership 
+    @command @withOwnership
     pickGun(gun: i32) {
         if (gun < 0 || gun >= Weapons.list.length) return;
         if (!this.ownedGuns.includes(gun)) {
@@ -152,24 +162,24 @@ export class Runner extends Simulated {
         this.equippedGun = gun;
     }
 
-    @command @withOwnership 
+    @command @withOwnership
     readyUp() {
         if (Waves.shop) this.readyFor = Waves.wave;
     }
 
-    @on(RunnerHit) 
+    @on(RunnerHit)
     hurt(hit: RunnerHit) {
         if (this.hp <= 0) return;
         this.hp -= hit.damage;
         if (this.hp <= 0) this.down = 3;
     }
 
-    @on(RunnerPaid) 
+    @on(RunnerPaid)
     paid(share: RunnerPaid) {
         this.money += share.amount;
     }
 
-    @on(RunnerReset) 
+    @on(RunnerReset)
     reset() {
         this.money = 0;
         this.damageLevel = 0;
@@ -189,10 +199,10 @@ export class Runner extends Simulated {
         const at = new Vec3((Runner.joined % 4) * 2 - 3, 0.5, Math.trunc(Runner.joined / 4) * 2);
         Runner.spawn({ position: at, owner: e.player });
     }
-
+    
     /** Runs every frame on this machine. Hides a downed runner and bobs a moving one. */
     @view
-    bob(model: { position: { y: number }; visible: boolean }) {
+    bob(model: Object3D) {
         model.visible = this.hp > 0;
         const moving = this.velocity.x !== 0 || this.velocity.z !== 0;
         this.stride = moving ? this.stride + 0.3 : 0;

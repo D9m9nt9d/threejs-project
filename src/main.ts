@@ -13,12 +13,13 @@ import { updateShop } from "./shop.js";
 import { isTouch, updateTouch } from "./touch.js";
 import "./fullscreen.js";
 import { Weapons } from "./weapons.js";
+import { setListener } from "./sounds.js";
 
 // Canvas
 const canvas = document.querySelector<HTMLCanvasElement>("#game")!;
 
 // HUD
-const hud = document.querySelector<HTMLDivElement>("#hud")!;
+const hud = document.querySelector<HTMLDivElement>("#hud #left")!;
 
 // Scene
 const scene = new THREE.Scene();
@@ -122,6 +123,25 @@ function updateHud(me: Runner | undefined, runners: Runner[]): void {
   hud.textContent = `${players}${roomLabel}${health}${money}${gunName}${wave} · kills ${Enemy.killed}${help}`;
 }
 
+/** Seconds the red glow takes to fade. */
+const HURT_FADE = 0.6;
+
+/** Runners hit effect. (On any hp change) */
+function updateHurtGlow(runners: Runner[], dt: number): void {
+  for (const runner of runners) {
+    const model = sim.modelOf(runner) as THREE.Mesh<THREE.BufferGeometry, THREE.MeshMatcapMaterial> | undefined;
+    if (!model) continue;
+
+    const seen = model.userData as { hp?: number; glow?: number };
+    const hurt = seen.hp !== undefined && runner.hp < seen.hp;
+    seen.hp = runner.hp;
+    seen.glow = hurt ? 1 : Math.max(0, (seen.glow ?? 0) - dt / HURT_FADE);
+
+    // White leaves the matcap as it is. The gun shares the material, so it glows too
+    model.material.color.setRGB(1, 1 - seen.glow, 1 - seen.glow);
+  }
+}
+
 const follow = new THREE.Vector3();
 
 const timer = new THREE.Timer();
@@ -138,6 +158,8 @@ renderer.setAnimationLoop((timestamp) => {
   // The camera follows your runner
   const model = me && sim.modelOf(me);
   if (model) follow.lerp(model.position, 0.1);
+  // Sounds get quieter the farther they are from here
+  setListener(follow);
 
   // Further out on tall screens
   const zoom = Math.min(1.7, Math.max(1, 1 / camera.aspect));
@@ -151,6 +173,7 @@ renderer.setAnimationLoop((timestamp) => {
   const dt = timer.getDelta();
 
   updateEffects(dt, camera)
+  updateHurtGlow(runners, dt);
 
   renderer.render(scene, camera);
 });

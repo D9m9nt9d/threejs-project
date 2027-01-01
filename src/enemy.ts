@@ -1,4 +1,4 @@
-import { Match, MatchEvent, noPlayer, on, simulate, Simulated, Vec3, view, View, type f32, type i32, type PlayerID } from "@purrnet/cheetah";
+import { local, Match, MatchEvent, noPlayer, on, simulate, Simulated, Vec3, verified, view, View, type f32, type i32, type PlayerID } from "@purrnet/cheetah";
 import { explosionParticles, healParticles } from "./effects.js";
 import { Runner, RunnerHit, RunnerPaid } from "./runner.js";
 import { Spit } from "./spit.js";
@@ -25,7 +25,7 @@ export class EnemyTypes extends Simulated {
     { name: "Interceptor", hp: 80, speed: 4.5, damage: 15, reward: 30, wave: 5, radius: 0.5 },
     { name: "Charger", hp: 100, speed: 3.2, damage: 25, reward: 30, wave: 4, radius: 0.6 },
     { name: "Spitter", hp: 60, speed: 2.5, damage: 12, reward: 25, wave: 6, radius: 0.5 },
-    { name: "Bomber", hp: 40, speed: 4, damage: 35, reward: 25, wave: 7, radius: 0.5 },
+    { name: "Bomber", hp: 90, speed: 4, damage: 35, reward: 25, wave: 7, radius: 0.5 },
     { name: "Weaver", hp: 40, speed: 4, damage: 10, reward: 20, wave: 2, radius: 0.6 },
     { name: "Splitter", hp: 120, speed: 2, damage: 20, reward: 30, wave: 8, radius: 0.8 },
     { name: "Healer", hp: 80, speed: 2.5, damage: 0, reward: 40, wave: 9, radius: 0.5 },
@@ -63,9 +63,11 @@ export class Enemy extends Simulated {
   /** Enemies killed since the last restart */
   static killed: i32 = 0;
 
-  /** Kinds health with 10% more for each wave (after first). */
+  /** Kinds health with 10% more for each wave (after first), and 50% more for each player (after first). */
   static hpFor(kind: i32): i32 {
-    return Math.trunc(EnemyTypes.list[kind].hp * (9 + Waves.wave) / 10);
+    let players: i32 = 0;
+    for (const runner of Runner.findAll()) players += 1;
+    return Math.trunc(EnemyTypes.list[kind].hp * (9 + Waves.wave) * (1 + Math.max(players, 1)) / 20);
   }
 
   @simulate
@@ -150,7 +152,7 @@ export class Enemy extends Simulated {
         this.timer = 1.5;
         for (const other of Enemy.findAll()) {
           if (other === this || other.hp >= other.maxHp || other.position.distance(this.position) >= 9) continue;
-          other.send(EnemyHealed, { amount: 15 });
+          other.send(EnemyHealed, { amount: Math.trunc(15 * (9 + Waves.wave) / 10)});
           View(() => healParticles(this, other));
         }
       }
@@ -171,7 +173,7 @@ export class Enemy extends Simulated {
           goal = Runner.keepInside(goal.add(target.velocity.scale(Math.min(nearest / speed, 1.5))));
         }
         way = goal.sub(this.position).normalized();
-        // Weaver=
+        // Weaver
         if (this.kind === 6) {
           const side = new Vec3(-way.z, 0, way.x);
           way = way.add(side.scale(Math.sin(this.age * 5) * 1.5)).normalized();
@@ -233,10 +235,19 @@ export class Enemy extends Simulated {
     if (this.hp > 0) this.hp = Math.min(this.hp + healed.amount, this.maxHp);
   }
 
-  /** Shrinks as the enemy loses health, and resizes while fusing */
+  /** Size based off `hp` and `maxHp` */
+  @local scale = 1;
+
+  /** Shrinks as the enemy loses health */
+  @on(EnemyHit) @local @verified
+  shrink() {
+    this.scale = 0.6 + 0.4 * this.hp / this.maxHp;
+  }
+
+  /** Rescales the enemy, and resizes while fusing */
   @view
-  shrink(model: { scale: { setScalar(size: number): unknown } }) {
+  throb(model: { scale: { setScalar(size: number): unknown } }) {
     const throb = this.kind === 5 && this.state === 1 ? (1 + 0.25 * Math.sin(this.age * 30)) : 1;
-    model.scale.setScalar((0.6 + 0.4 * this.hp / this.maxHp) * throb);
+    model.scale.setScalar(this.scale * throb);
   }
 }

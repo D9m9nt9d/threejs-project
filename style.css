@@ -19,13 +19,83 @@ canvas {
   outline: none;
 }
 
+/* Hud */
 #hud {
   position: fixed;
   top: 12px;
+}
+
+#hud #left {
+  position: fixed;
   left: 12px;
+  max-width: 70vw;
   pointer-events: none;
 }
 
+#hud #right {
+  position: fixed;
+  right: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  max-width: 30vw;
+}
+
+#swap,
+#mute,
+#fullscreen {
+  background: rgba(0, 0, 0, 0.45);
+  color: #e8edf2;
+  border: none;
+  border-radius: 8px;
+  cursor: pointer;
+}
+
+#mute,
+#fullscreen {
+  width: 36px;
+  height: 36px;
+  font-size: 20px;
+}
+
+#fullscreen[hidden] {
+  display: none;
+}
+
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  flex-direction: row;
+  justify-content: flex-end;
+  gap: 12px;
+}
+
+#invite {
+  font: inherit;
+  font-weight: 600;
+  padding: 8px 14px;
+  border: 0;
+  border-radius: 8px;
+  background: #f2a33a;
+  color: #101418;
+  cursor: pointer;
+  font: 14px system-ui, sans-serif;
+}
+
+#invite:disabled {
+  opacity: .6;
+  cursor: default;
+}
+
+#invite-output {
+  color: #e8edf2;
+  text-align: right;
+  overflow-wrap: anywhere;
+  user-select: text;
+  text-shadow: 0 1px 2px #000;
+}
+
+/* Shop */
 #shop {
   position: fixed;
   top: 50%;
@@ -36,7 +106,7 @@ canvas {
   gap: 8px;
   min-width: 260px;
   padding: 16px;
-  border-radius: 8px;
+  border-radius: 1px;
   background: #1b222c;
 }
 
@@ -124,34 +194,6 @@ body.touch #hud {
   max-width: 95vw;
   max-height: 90%;
   overflow-y: auto;
-}
-
-/* Dark, transparent controls */
-#swap,
-#fullscreen {
-  background: rgba(0, 0, 0, 0.45);
-  color: #e8edf2;
-  border: none;
-  border-radius: 8px;
-  cursor: pointer;
-}
-
-#fullscreen {
-  position: fixed;
-  top: 12px;
-  right: 12px;
-  width: 36px;
-  height: 36px;
-  font-size: 20px;
-}
-
-#fullscreen[hidden] {
-  display: none;
-}
-
-/* Move invite to free the corner */
-body.can-fullscreen #invite {
-  right: 56px;
 }
 
 @media (max-width: 520px) {

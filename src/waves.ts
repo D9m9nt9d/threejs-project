@@ -17,12 +17,12 @@ export class Waves extends Simulated {
 
     @simulate 
     static tick() {
-        let allDown = false;
+        let anyoneUp = false;
         for (const runner of Runner.findAll()) {
-            if (runner.hp <= 0) allDown = true;
+            if (runner.hp > 0) anyoneUp = true;
         }
         // Everyone is down so start over
-        if (allDown) {
+        if (!anyoneUp) {
             for (const enemy of Enemy.findAll()) enemy.destroy();
             for (const spit of Spit.findAll()) spit.destroy();
             for (const runner of Runner.findAll()) runner.send(RunnerReset, {});
@@ -58,7 +58,9 @@ export class Waves extends Simulated {
         if (Waves.toSpawn > 0) {
             Waves.spawnWait -= Match.deltaTime;
             if (Waves.spawnWait > 0) return;
-            Waves.spawnWait = 0.6;
+            // Each spawn in a wave becomes faster, capped at 0.1s
+            const spawned: i32 = 1 + Waves.wave * 2 - Waves.toSpawn;
+            Waves.spawnWait = Math.max(0.1, 0.6 - 0.05 * spawned);
             // Every second is a Grunt, others take turns, newest first
             const specials: i32[] = [];
             for (let wave: i32 = Waves.wave; wave >= 2; wave--) {
