@@ -1,6 +1,7 @@
 import { Match, simulate, Simulated, Vec3, type f32, type i32 } from "@purrnet/cheetah";
 import { Enemy, EnemyTypes } from "./enemy.js";
 import { Runner, RunnerReset } from "./runner.js";
+import { Spit } from "./spit.js";
 
 /** Runs the waves */
 export class Waves extends Simulated {
@@ -16,13 +17,14 @@ export class Waves extends Simulated {
 
     @simulate 
     static tick() {
-        let anyoneUp = false;
+        let allDown = false;
         for (const runner of Runner.findAll()) {
-            if (runner.hp > 0) anyoneUp = true;
+            if (runner.hp <= 0) allDown = true;
         }
         // Everyone is down so start over
-        if (!anyoneUp) {
+        if (allDown) {
             for (const enemy of Enemy.findAll()) enemy.destroy();
+            for (const spit of Spit.findAll()) spit.destroy();
             for (const runner of Runner.findAll()) runner.send(RunnerReset, {});
             Enemy.killed = 0;
             Waves.wave = 0;
@@ -57,17 +59,21 @@ export class Waves extends Simulated {
             Waves.spawnWait -= Match.deltaTime;
             if (Waves.spawnWait > 0) return;
             Waves.spawnWait = 0.6;
-            /* Grunts first
-              Sprinters join from wave 3, 
-              Interceptors from wave 5 */
+            // Every second is a Grunt, others take turns, newest first
+            const specials: i32[] = [];
+            for (let wave: i32 = Waves.wave; wave >= 2; wave--) {
+                for (let i: i32 = 1; i < EnemyTypes.list.length; i++) {
+                    if (EnemyTypes.list[i].wave === wave) specials.push(i);
+                }
+            }
+            const index: i32 = 1 + Waves.wave * 2 - Waves.toSpawn;
             let kind: i32 = 0;
-            if (Waves.wave >= 5 && Waves.toSpawn % 4 === 0) kind = 2;
-            else if (Waves.wave >= 3 && Waves.toSpawn % 3 === 0) kind = 1;
+            if (index % 2 === 1 && specials.length > 0) kind = specials[Math.trunc(index / 2) % specials.length];
             Waves.toSpawn -= 1;
             const angle = Math.random() * 6.2831853;
             const position = new Vec3(Math.cos(angle) * 15, 0.5, Math.sin(angle) * 15);
-            const hp = EnemyTypes.list[kind].hp
-            Enemy.spawn({ kind, hp, position });
+            const hp = Enemy.hpFor(kind);
+            Enemy.spawn({ kind, hp, maxHp: hp, position });
             return;
         }
 

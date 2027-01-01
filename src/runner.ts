@@ -3,7 +3,7 @@
 import { command, Events, local, Match, MatchEvent, noPlayer, on, Quat, simulate, Simulated, Vec3, view, View, withOwnership, type f32, type i32 } from "@purrnet/cheetah";
 import { Controls } from "./controls.js";
 import { tracer } from "./effects.js";
-import { Enemy, EnemyHit } from "./enemy.js";
+import { Enemy, EnemyHit, EnemyTypes } from "./enemy.js";
 import { Waves } from "./waves.js";
 import { Weapons } from "./weapons.js";
 
@@ -104,7 +104,7 @@ export class Runner extends Simulated {
         for (const enemy of Enemy.findAll()) {
             const to = enemy.position.sub(this.position);
             const along = to.dot(way);
-            if (along > 0 && along < reach && to.sub(way.scale(along)).length() < 0.5) {
+            if (along > 0 && along < reach && to.sub(way.scale(along)).length() < EnemyTypes.list[enemy.kind].radius) {
                 hit = enemy;
                 reach = along;
             }

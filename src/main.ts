@@ -5,6 +5,7 @@ import { Simulation } from "@purrnet/three";
 import { game } from "./game/game.js";
 import { effects, updateEffects } from "./effects.js";
 import { Enemy } from "./enemy.js";
+import { Spit } from "./spit.js";
 import { addInvite } from "./invite.js";
 import { Runner } from "./runner.js";
 import { Waves } from "./waves.js";
@@ -76,8 +77,23 @@ const enemyLooks = [
   { shape: new THREE.BoxGeometry(0.9, 0.9, 0.9), paint: new THREE.MeshStandardMaterial({ color: "#d9483b" }) },
   { shape: new THREE.BoxGeometry(0.6, 0.6, 0.6), paint: new THREE.MeshStandardMaterial({ color: "#f2c230" }) },
   { shape: new THREE.OctahedronGeometry(0.75), paint: new THREE.MeshStandardMaterial({ color: "#a356e0" }) },
+  { shape: new THREE.ConeGeometry(0.6, 1.2, 4), paint: new THREE.MeshStandardMaterial({ color: "#ff7a1a" }) },
+  { shape: new THREE.DodecahedronGeometry(0.6), paint: new THREE.MeshStandardMaterial({ color: "#5fbf3f" }) },
+  { shape: new THREE.SphereGeometry(0.5, 12, 8), paint: new THREE.MeshStandardMaterial({ color: "#14161a", emissive: "#7a1010" }) },
+  { shape: new THREE.TetrahedronGeometry(0.75), paint: new THREE.MeshStandardMaterial({ color: "#35d0d0" }) },
+  { shape: new THREE.BoxGeometry(1.4, 1.1, 1.4), paint: new THREE.MeshStandardMaterial({ color: "#8c2f5a" }) },
+  { shape: new THREE.TorusGeometry(0.45, 0.2, 8, 16).rotateX(Math.PI / 2), paint: new THREE.MeshStandardMaterial({ color: "#d5efd0" }) },
+  { shape: new THREE.IcosahedronGeometry(0.55), paint: new THREE.MeshStandardMaterial({ color: "#3b6cf0" }) },
 ];
-sim.models(Enemy, (enemy) => new THREE.Mesh(enemyLooks[enemy.kind].shape, enemyLooks[enemy.kind].paint));
+sim.models(Enemy, (enemy) => {
+  const look = enemyLooks[enemy.kind] ?? enemyLooks[0]!;
+  return new THREE.Mesh(look.shape, look.paint);
+});
+
+// Spitter shots
+const spitShape = new THREE.SphereGeometry(0.2, 8, 6);
+const spitPaint = new THREE.MeshBasicMaterial({ color: "#a6ff4d" });
+sim.models(Spit, () => new THREE.Mesh(spitShape, spitPaint));
 
 // Main loop
 function resize(): void {
@@ -102,7 +118,7 @@ function updateHud(me: Runner | undefined, runners: Runner[]): void {
     : ` · wave ${Waves.wave} · ${left} left`;
   const money = me ? ` · $${me.money}` : "";
   const gunName = me ? ` · ${Weapons.list[me.equippedGun].name}` : "";
-  const help = isTouch ? "" : " · WASD to move, click to shoot, 1-4 for guns";
+  const help = isTouch ? "" : ` · WASD to move, click to shoot, 1-${Weapons.list.length} for guns`;
   hud.textContent = `${players}${roomLabel}${health}${money}${gunName}${wave} · kills ${Enemy.killed}${help}`;
 }
 
