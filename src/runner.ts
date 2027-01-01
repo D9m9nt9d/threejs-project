@@ -103,7 +103,7 @@ export class Runner extends Simulated {
         // The nearest enemy whose body the line of fire crosses
         let hit: Enemy | null = null;
         let radius = 0;
-        let reach = 25;
+        let reach = 30;
         for (const enemy of Enemy.findAll()) {
             const to = enemy.position.sub(this.position);
             const along = to.dot(way);
@@ -124,9 +124,9 @@ export class Runner extends Simulated {
 
         View(() => {
             const from = this.position
-            const end = from.add(way.scale(wasHit ? reach - radius * (hit?.scale ?? 0.6) : 50 ))
+            const end = from.add(way.scale(wasHit ? reach - radius * (hit?.scale ?? 0.6) : 50))
             tracer(from, end);
-            playSound("shoot", from, 0.5);
+            playSound("shoot", from, this.reload < 0.06 ? 0.3 : 0.5);
         });
     }
 
@@ -199,7 +199,7 @@ export class Runner extends Simulated {
         const at = new Vec3((Runner.joined % 4) * 2 - 3, 0.5, Math.trunc(Runner.joined / 4) * 2);
         Runner.spawn({ position: at, owner: e.player });
     }
-    
+
     /** Runs every frame on this machine. Hides a downed runner and bobs a moving one. */
     @view
     bob(model: Object3D) {

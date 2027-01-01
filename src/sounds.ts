@@ -15,9 +15,10 @@ const master = context.createGain();
 master.connect(context.destination);
 
 const buffers: Partial<Record<Name, AudioBuffer>> = {};
-const playing: Record<Name, number> = { click: 0, invite: 0, shoot: 0 };
+const playing: Partial<Record<Name, number>> = { };
 
 for (const name of Object.keys(FILES) as Name[]) {
+  playing[name] = 0;
   fetch(FILES[name])
     .then((response) => response.arrayBuffer())
     .then((data) => context.decodeAudioData(data))
@@ -41,7 +42,7 @@ export function setListener(at: { x: number; z: number }): void {
 export function playSound(name: Name, at?: { x: number; z: number }, volume = 1): void {
   const buffer = buffers[name];
   if (!buffer || context.state !== "running") return;
-  if (playing[name] >= (MAX_AT_ONCE[name] ?? Infinity)) return;
+  if (playing[name]! >= (MAX_AT_ONCE[name] ?? Infinity)) return;
 
   const distance = at ? Math.hypot(at.x - ear.x, at.z - ear.z) : 0;
   const gain = context.createGain();
@@ -51,9 +52,9 @@ export function playSound(name: Name, at?: { x: number; z: number }, volume = 1)
   const source = context.createBufferSource();
   source.buffer = buffer;
   source.connect(gain);
-  playing[name] += 1;
+  playing[name]! += 1;
   source.onended = () => {
-    playing[name] -= 1;
+    playing[name]! -= 1;
     gain.disconnect();
   };
   source.start();
